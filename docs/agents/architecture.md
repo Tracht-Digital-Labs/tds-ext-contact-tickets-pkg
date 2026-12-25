@@ -70,7 +70,8 @@ network tab shows an OPTIONS where you expect a PATCH.
 
 ## Frontend
 
-- `islands/ContactInbox.tsx` — inbox, detail view, reply compose.
+- `islands/ContactInbox.tsx` — inbox, detail view, reply compose. `/kontakt?id=42` (the link in a
+  notification) opens that request. Every request and reply shows its time through `Timestamp`.
 - A failed load is an **in-flow alert**, not an empty list. The island distinguishes
   failure, no results for this search, and genuinely empty. "Keine Anfragen." on a 500 is
   how a broken inbox once went unnoticed for months.

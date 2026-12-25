@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Alert, Spinner, toast } from "@tracht-digital-labs/tds-shared/components";
+import { Alert, Spinner, StatusChip, toast } from "@tracht-digital-labs/tds-shared/components";
 import {
   AnimatedItem,
   AnimatedList,
@@ -14,6 +14,7 @@ import {
   type GroupKey,
   type Group,
 } from "./grouping";
+import Timestamp from "./Timestamp";
 
 interface Message {
   id: number;
@@ -36,6 +37,7 @@ interface Reply {
 
 interface MessageDetail extends Message {
   message: string;
+  handled_at?: string | null;
   replies: Reply[];
 }
 
@@ -63,6 +65,24 @@ const STATUS_CHIPS: { value: string; label: string }[] = [
   { value: "", label: "Alle" },
 ];
 
+const STATUS_STYLES = {
+  new: { label: "Neu", tone: "warning" },
+  handled: { label: "Erledigt", tone: "success" },
+  spam: { label: "Spam", tone: "danger" },
+};
+
+/** The request a notification links to (`/kontakt?id=42`), or null. */
+function linkedId(): number | null {
+  const id = Number(new URLSearchParams(window.location.search).get("id"));
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/** Drops `?id=` once the request is closed, so a reload shows the inbox. */
+function clearLinkedId(): void {
+  if (linkedId() === null) return;
+  window.history.replaceState(window.history.state, "", window.location.pathname);
+}
+
 /**
  * Contact-form inbox: list + status filter + free-text search + sorting +
  * grouping, and the detail view (full body, reply history, email reply).
@@ -80,6 +100,10 @@ export default function ContactInbox() {
   const [groupBy, setGroupBy] = useState<GroupKey>("");
   const [failed, setFailed] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
+
+  // In an effect, not as the initial state: the page is server-rendered, where
+  // there is no URL to read, and the first client render has to match it.
+  useEffect(() => setOpenId(linkedId()), []);
 
   // Debounce the search box so typing "mustermann" is one request, not eleven.
   useEffect(() => {
@@ -254,6 +278,7 @@ export default function ContactInbox() {
           id={openId}
           onBack={() => {
             setOpenId(null);
+            clearLinkedId();
             void load();
           }}
         />
@@ -302,26 +327,60 @@ function Row({
   const secondary = m.subject || m.excerpt || null;
   return (
     <AnimatedItem className="tds-list__row">
-      <button type="button" className="btn btn-ghost tds-row" onClick={onOpen}>
-        <span>
-          <strong>{m.name}</strong> &lt;{m.email}&gt;
-          {m.company ? <em> · {m.company}</em> : null}
-        </span>
-        {secondary ? <span>{secondary}</span> : null}
-      </button>
-      <span className="tds-toolbar">
-        {m.status !== "handled" ? (
-          <button type="button" className="btn btn-ghost" onClick={() => onStatus(m, "handled")}>
-            Erledigt
-          </button>
-        ) : null}
-        {m.status !== "spam" ? (
-          <button type="button" className="btn btn-danger" onClick={() => onStatus(m, "spam")}>
-            Spam
-          </button>
-        ) : null}
-      </span>
+      <div className="tds-stack tds-stack--tight w-full">
+        <div className="tds-row tds-row--between">
+          <span className="tds-row">
+            <button type="button" className="btn btn-ghost" onClick={onOpen}>
+              {m.name}
+            </button>
+            <StatusChip status={m.status} map={STATUS_STYLES} />
+          </span>
+          <span className="tds-toolbar">
+            {m.status !== "handled" ? (
+              <button type="button" className="btn btn-ghost" onClick={() => onStatus(m, "handled")}>
+                Erledigt
+              </button>
+            ) : null}
+            {m.status !== "spam" ? (
+              <button type="button" className="btn btn-danger" onClick={() => onStatus(m, "spam")}>
+                Spam
+              </button>
+            ) : null}
+          </span>
+        </div>
+        {secondary ? <p className="m-0 break-words">{secondary}</p> : null}
+        <div className="marginalia flex flex-wrap gap-x-5 gap-y-1">
+          <Timestamp label="Eingegangen" value={m.created_at} />
+          {m.company ? <span>{m.company}</span> : null}
+          <a className="underline" href={`mailto:${m.email}`}>{m.email}</a>
+        </div>
+      </div>
     </AnimatedItem>
+  );
+}
+
+/** Who wrote and when. A value the request does not carry takes no space. */
+function Facts({ message: m }: { message: MessageDetail }) {
+  return (
+    <dl className="tds-card grid gap-x-6 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+      <Fact label="Name">{m.name}</Fact>
+      <Fact label="Firma">{m.company}</Fact>
+      <Fact label="E-Mail">
+        <a className="underline" href={`mailto:${m.email}`}>{m.email}</a>
+      </Fact>
+      <Fact label="Eingegangen">{m.created_at ? <Timestamp value={m.created_at} /> : null}</Fact>
+      <Fact label="Bearbeitet">{m.handled_at ? <Timestamp value={m.handled_at} /> : null}</Fact>
+    </dl>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  if (!children) return null;
+  return (
+    <div className="min-w-0">
+      <dt className="marginalia">{label}</dt>
+      <dd className="m-0 break-words">{children}</dd>
+    </div>
   );
 }
 
@@ -372,10 +431,12 @@ function MessageView({ id, onBack }: { id: number; onBack: () => void }) {
   };
 
   return (
-    <div className="tds-stack">
-      <button type="button" className="btn btn-ghost" onClick={onBack}>
-        ← Posteingang
-      </button>
+    <div className="tds-stack tds-stack--loose">
+      <div>
+        <button type="button" className="btn btn-ghost" onClick={onBack}>
+          ← Posteingang
+        </button>
+      </div>
       {loadFailed ? (
         // Used to sit on "Wird geladen …" forever on a failed load.
         <Alert>
@@ -388,31 +449,29 @@ function MessageView({ id, onBack }: { id: number; onBack: () => void }) {
       ) : (
         <>
           <header className="tds-row tds-row--between">
-            <h2>{msg.subject || "Ohne Betreff"}</h2>
-            <p>
-              <strong>{msg.name}</strong> &lt;{msg.email}&gt;
-              {msg.company ? <em> · {msg.company}</em> : null}
-            </p>
-            <span
-              className={`chip chip--${msg.status === "new" ? "warning" : msg.status === "spam" ? "danger" : "success"}`}
-            >
-              {msg.status === "new" ? "Neu" : msg.status === "spam" ? "Spam" : "Erledigt"}
-            </span>
+            <h2 className="text-xl font-semibold">{msg.subject || "Ohne Betreff"}</h2>
+            <StatusChip status={msg.status} map={STATUS_STYLES} />
           </header>
 
-          <div className="tds-stack">{msg.message}</div>
+          <Facts message={msg} />
+
+          <section className="tds-stack tds-stack--tight">
+            <h3 className="font-semibold">Nachricht</h3>
+            <p className="whitespace-pre-wrap break-words">{msg.message}</p>
+          </section>
 
           {msg.replies.length > 0 ? (
             <div className="tds-stack">
-              <h3>Antworten</h3>
+              <h3 className="font-semibold">Gesendete Antworten</h3>
               {/* A reply just sent slides into the thread. */}
-              <AnimatedList>
+              <AnimatedList className="tds-thread">
                 {msg.replies.map((r) => (
-                  <AnimatedItem key={r.id}>
-                    <div className="marginalia">
-                      {r.sent_by ?? "Admin"} · {r.created_at}
-                    </div>
-                    <div>{r.body}</div>
+                  <AnimatedItem key={r.id} className="tds-thread__item tds-thread__item--own">
+                    <header className="tds-row marginalia">
+                      <span>{r.sent_by ?? "Admin"}</span>
+                      <Timestamp value={r.created_at} />
+                    </header>
+                    <p className="whitespace-pre-wrap">{r.body}</p>
                   </AnimatedItem>
                 ))}
               </AnimatedList>
@@ -420,7 +479,7 @@ function MessageView({ id, onBack }: { id: number; onBack: () => void }) {
           ) : null}
 
           <div className="tds-compose">
-            <h3>Antworten</h3>
+            <h3 className="font-semibold">Antworten</h3>
             <textarea
               className="field-boxed"
               value={reply}
@@ -436,16 +495,18 @@ function MessageView({ id, onBack }: { id: number; onBack: () => void }) {
                 {status}
               </Alert>
             </Collapse>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={send}
-              disabled={busy}
-              aria-busy={busy}
-            >
-              {busy ? <Spinner size="sm" /> : null}
-              Antwort senden
-            </button>
+            <div className="tds-compose__actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={send}
+                disabled={busy}
+                aria-busy={busy}
+              >
+                {busy ? <Spinner size="sm" /> : null}
+                Antwort senden
+              </button>
+            </div>
           </div>
         </>
       )}

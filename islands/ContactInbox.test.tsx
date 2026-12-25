@@ -215,7 +215,7 @@ describe("the inbox", () => {
 
   it("shows who wrote, from where, and about what", async () => {
     await open([MESSAGE]);
-    const row = await screen.findByRole("button", { name: /Erika Muster/ });
+    const row = (await screen.findByRole("button", { name: /Erika Muster/ })).closest("li")!;
     expect(row.textContent).toContain("erika@example.de");
     expect(row.textContent).toContain("Muster KG");
     expect(row.textContent).toContain("Angebot Website");
@@ -223,7 +223,7 @@ describe("the inbox", () => {
 
   it("copes with a message that has no company or subject", async () => {
     await open([{ ...MESSAGE, company: null, subject: null }]);
-    const row = await screen.findByRole("button", { name: /Erika Muster/ });
+    const row = (await screen.findByRole("button", { name: /Erika Muster/ })).closest("li")!;
     expect(row.textContent).toContain("erika@example.de");
   });
 
@@ -389,8 +389,7 @@ describe("reading a message", () => {
   it("shows no reply section when there are none yet", async () => {
     const u = await open([MESSAGE]);
     await openDetail(u);
-    // Only the compose heading remains.
-    expect(screen.getAllByText("Antworten")).toHaveLength(1);
+    expect(screen.queryByText("Gesendete Antworten")).toBeNull();
   });
 
   it("addresses the compose box to the sender", async () => {
@@ -716,5 +715,46 @@ describe("triage failures", () => {
     await waitFor(() =>
       expect(toasts.some((t) => t.variant === "danger" && t.message.includes("nicht erreichbar"))).toBe(true),
     );
+  });
+});
+
+describe("timestamps and facts", () => {
+  it("shows in the list when a request arrived", async () => {
+    await open([{ ...MESSAGE, created_at: "2026-10-07 14:05:00" }]);
+    expect(await screen.findByText("07.10.2026, 14:05")).toBeTruthy();
+  });
+
+  it("shows sender, arrival, handling and reply times in the detail", async () => {
+    const u = await open([MESSAGE]);
+    await openDetail(u, {
+      ...DETAIL,
+      status: "handled",
+      created_at: "2026-10-07 14:05:00",
+      handled_at: "2026-10-08 09:30:00",
+      replies: [{ id: 1, body: "Gerne.", sent_by: null, created_at: "2026-10-08 09:29:00" }],
+    });
+    for (const text of ["07.10.2026, 14:05", "08.10.2026, 09:30", "08.10.2026, 09:29", "Muster KG"]) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    expect(screen.getByRole("link", { name: "erika@example.de" }).getAttribute("href")).toBe("mailto:erika@example.de");
+  });
+});
+
+describe("the link in a notification", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("opens the request it names and forgets it on the way back", async () => {
+    window.history.replaceState(null, "", "/kontakt?id=7");
+    respond(/^\/contact\/messages\/7$/, DETAIL, 200, "GET");
+    const u = await open([MESSAGE]);
+    await screen.findByRole("heading", { level: 2, name: "Angebot Website" });
+    await u.click(screen.getByRole("button", { name: "← Posteingang" }));
+    expect(window.location.search).toBe("");
+  });
+
+  it("ignores an id that is not a number", async () => {
+    window.history.replaceState(null, "", "/kontakt?id=abc");
+    await open([MESSAGE]);
+    expect(await screen.findByRole("button", { name: /Erika Muster/ })).toBeTruthy();
   });
 });
