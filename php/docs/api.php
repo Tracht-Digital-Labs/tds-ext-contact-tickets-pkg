@@ -67,7 +67,7 @@ return [
             . 'aus wie „der Server hat meinen Filter ignoriert".',
         'permission' => 'contact:read',
         'params' => [
-            ['in' => 'query', 'name' => 'status', 'type' => 'new|handled|spam', 'description' => 'Auf einen Status einschränken.'],
+            ['in' => 'query', 'name' => 'status', 'type' => 'open|new|backlog|in_progress|waiting|handled|spam', 'description' => 'Auf einen Status einschränken; `open` umfasst alle außer `handled` und `spam`.'],
             ['in' => 'query', 'name' => 'q', 'type' => 'string', 'description' => 'Freitextsuche, auf 120 Zeichen gekürzt.'],
             ['in' => 'query', 'name' => 'sort', 'type' => 'string', 'description' => 'Sortierschlüssel aus `ContactRepository::sortKeys()`. Vorgabe `created_at`.'],
             ['in' => 'query', 'name' => 'dir', 'type' => 'asc|desc', 'description' => 'Vorgabe `desc`, alles außer `asc` bedeutet absteigend.'],
@@ -104,7 +104,7 @@ return [
         'summary' => 'Per E-Mail auf eine Kontaktanfrage antworten',
         'description' => 'Versendet die Antwort über den Core-Mailer an die Adresse des '
             . 'Absenders und protokolliert sie an der Anfrage. **Eine Antwort setzt den '
-            . 'Status von `new` auf `handled`.** Ohne konfigurierten Mailer 503, die '
+            . 'Status jeder offenen Anfrage auf `handled`.** Ohne konfigurierten Mailer 503, die '
             . 'Antwort wird dann auch nicht protokolliert, damit der Verlauf keine '
             . 'nie versendete Nachricht behauptet.',
         'permission' => 'contact:write',
@@ -129,14 +129,15 @@ return [
         'permission' => 'contact:write',
         'params' => [
             ['in' => 'path', 'name' => 'id', 'type' => 'int', 'required' => true, 'description' => 'Id der Anfrage.'],
-            ['in' => 'body', 'name' => 'status', 'type' => 'new|handled|spam', 'required' => true, 'description' => 'Neuer Status.'],
+            ['in' => 'body', 'name' => 'status', 'type' => 'new|backlog|in_progress|waiting|handled|spam', 'required' => true, 'description' => 'Neuer Status.'],
+            ['in' => 'body', 'name' => 'board_position', 'type' => 'float', 'description' => 'Platz in der Board-Spalte, kleinere Werte stehen weiter oben. Ohne Angabe unverändert.'],
         ],
         'responses' => [
             ['status' => 200, 'description' => '`{ok: true}`'],
             ['status' => 401, 'description' => 'Keine Sitzung.'],
             ['status' => 403, 'description' => 'Kein `contact:write`.'],
             ['status' => 404, 'description' => 'Unbekannte Id.'],
-            ['status' => 422, 'description' => 'Status ist nicht `new`, `handled` oder `spam`.'],
+            ['status' => 422, 'description' => 'Unbekannter Status.'],
         ],
     ],
 ];

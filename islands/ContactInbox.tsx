@@ -24,7 +24,7 @@ interface Message {
   subject: string | null;
   /** First ~160 characters of the body — the form collects no subject. */
   excerpt?: string | null;
-  status: "new" | "handled" | "spam";
+  status: "new" | "backlog" | "in_progress" | "waiting" | "handled" | "spam";
   created_at: string;
 }
 
@@ -60,6 +60,9 @@ const SORTS: { value: string; dir: "asc" | "desc"; label: string }[] = [
 
 const STATUS_CHIPS: { value: string; label: string }[] = [
   { value: "new", label: "Neu" },
+  { value: "backlog", label: "Backlog" },
+  { value: "in_progress", label: "In Bearbeitung" },
+  { value: "waiting", label: "Wartet" },
   { value: "handled", label: "Erledigt" },
   { value: "spam", label: "Spam" },
   { value: "", label: "Alle" },
@@ -67,6 +70,9 @@ const STATUS_CHIPS: { value: string; label: string }[] = [
 
 const STATUS_STYLES = {
   new: { label: "Neu", tone: "warning" },
+  backlog: { label: "Backlog", tone: "neutral" },
+  in_progress: { label: "In Bearbeitung", tone: "info" },
+  waiting: { label: "Wartet", tone: "warning" },
   handled: { label: "Erledigt", tone: "success" },
   spam: { label: "Spam", tone: "danger" },
 };
@@ -75,6 +81,11 @@ const STATUS_STYLES = {
 function linkedId(): number | null {
   const id = Number(new URLSearchParams(window.location.search).get("id"));
   return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/** The board links its cards with `from=board`, so "back" returns there. */
+function openedFromBoard(): boolean {
+  return new URLSearchParams(window.location.search).get("from") === "board";
 }
 
 /** Drops `?id=` once the request is closed, so a reload shows the inbox. */
@@ -433,9 +444,15 @@ function MessageView({ id, onBack }: { id: number; onBack: () => void }) {
   return (
     <div className="tds-stack tds-stack--loose">
       <div>
-        <button type="button" className="btn btn-ghost" onClick={onBack}>
-          ← Posteingang
-        </button>
+        {openedFromBoard() ? (
+          <a className="btn btn-ghost" href="/board">
+            ← Zum Board
+          </a>
+        ) : (
+          <button type="button" className="btn btn-ghost" onClick={onBack}>
+            ← Posteingang
+          </button>
+        )}
       </div>
       {loadFailed ? (
         // Used to sit on "Wird geladen …" forever on a failed load.

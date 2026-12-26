@@ -28,7 +28,7 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
 {
     use ModuleHttp;
 
-    private const STATUSES = ['new', 'handled', 'spam'];
+    private const STATUSES = ['new', 'backlog', 'in_progress', 'waiting', 'handled', 'spam'];
 
     /** Most new requests one notification poll announces. */
     private const NOTIFY_MAX = 10;
@@ -119,7 +119,7 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
             // chips and selects, so a bad one means a stale bookmark, not a
             // caller worth failing.
             $status = $query['status'] ?? null;
-            $status = in_array($status, self::STATUSES, true) ? (string) $status : null;
+            $status = $status === ContactRepository::OPEN || in_array($status, self::STATUSES, true) ? (string) $status : null;
 
             $q = trim((string) ($query['q'] ?? ''));
             $q = $q === '' ? null : mb_substr($q, 0, 120);
@@ -182,8 +182,8 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
                 $reply,
             ));
             $repo->addReply($id, $reply, $user->email() ?? ('#' . (string) ($user->userId() ?? '?')));
-            // A reply implies the message is handled.
-            if (($msg['status'] ?? '') === 'new') {
+            // A reply implies the message is handled, whatever column it was in.
+            if (!in_array($msg['status'] ?? '', ContactRepository::CLOSED, true)) {
                 $repo->setStatus($id, 'handled');
             }
             return self::json($res, ['ok' => true], 201);
@@ -198,11 +198,13 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
             if ($repo->find($id) === null) {
                 return self::json($res, ['error' => 'Not found'], 404);
             }
-            $status = (string) (((array) $req->getParsedBody())['status'] ?? '');
+            $body = (array) $req->getParsedBody();
+            $status = (string) ($body['status'] ?? '');
             if (!in_array($status, self::STATUSES, true)) {
-                return self::json($res, ['error' => 'status must be new|handled|spam'], 422);
+                return self::json($res, ['error' => 'status must be one of: ' . implode(', ', self::STATUSES)], 422);
             }
-            $repo->setStatus($id, $status);
+            $position = $body['board_position'] ?? null;
+            $repo->setStatus($id, $status, is_numeric($position) ? (float) $position : null);
             return self::json($res, ['ok' => true]);
         });
     }

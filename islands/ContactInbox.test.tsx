@@ -758,3 +758,13 @@ describe("the link in a notification", () => {
     expect(await screen.findByRole("button", { name: /Erika Muster/ })).toBeTruthy();
   });
 });
+
+describe("a request opened from the board", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("leads back to the board", async () => {
+    window.history.replaceState(null, "", "/kontakt?id=42&from=board");
+    render(<ContactInbox />);
+    expect((await screen.findByRole("link", { name: "← Zum Board" })).getAttribute("href")).toBe("/board");
+  });
+});
