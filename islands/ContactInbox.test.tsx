@@ -763,8 +763,10 @@ describe("a request opened from the board", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
 
   it("leads back to the board", async () => {
-    window.history.replaceState(null, "", "/kontakt?id=42&from=board");
-    render(<ContactInbox />);
+    window.history.replaceState(null, "", "/kontakt?id=7&from=board");
+    respond(/^\/contact\/messages\/7$/, DETAIL, 200, "GET");
+    await open([MESSAGE]);
+    await screen.findByRole("heading", { level: 2, name: "Angebot Website" });
     expect((await screen.findByRole("link", { name: "← Zum Board" })).getAttribute("href")).toBe("/board");
   });
 });
