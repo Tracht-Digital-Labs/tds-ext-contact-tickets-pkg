@@ -33,6 +33,12 @@ final class ContactRepository
         'status' => 'status',
     ];
 
+    /** Statuses that need no more work. Every other status is open. */
+    public const CLOSED = ['handled', 'spam'];
+
+    /** List filter for every open status at once. */
+    public const OPEN = 'open';
+
     /** Rows one list call may return, however high a caller asks. */
     public const MAX_LIMIT = 500;
 
@@ -46,7 +52,7 @@ final class ContactRepository
      * (`ContactSchema` does not define one), so every row would otherwise read
      * "Ohne Betreff" and have to be opened to be triaged at all.
      *
-     * @param string|null $status one of the module's STATUSES, or null for all
+     * @param string|null $status one of the module's STATUSES, {@see OPEN}, or null for all
      * @param string|null $q      free text over name/email/company/subject
      * @param string      $sort   a key of {@see SORTABLE}
      * @param bool        $desc   descending (default — newest first)
@@ -63,12 +69,14 @@ final class ContactRepository
         $direction = $desc ? 'DESC' : 'ASC';
         $limit = max(1, min($limit, self::MAX_LIMIT));
 
-        $sql = 'SELECT id, name, email, company, subject, status, created_at,
+        $sql = 'SELECT id, name, email, company, subject, status, board_position, created_at,
                        SUBSTRING(message, 1, ' . self::EXCERPT_CHARS . ') AS excerpt
                 FROM contact_message';
         $where = [];
         $params = [];
-        if ($status !== null) {
+        if ($status === self::OPEN) {
+            $where[] = "status NOT IN ('" . implode("', '", self::CLOSED) . "')";
+        } elseif ($status !== null) {
             $where[] = 'status = :s';
             $params[':s'] = $status;
         }
@@ -174,10 +182,24 @@ final class ContactRepository
         return (int) $this->pdo->lastInsertId();
     }
 
-    public function setStatus(int $id, string $status): void
+    /**
+     * @param float|null $position place in the board column; null keeps the current one
+     */
+    public function setStatus(int $id, string $status, ?float $position = null): void
     {
-        $handled = $status === 'new' ? null : date('Y-m-d H:i:s');
-        $stmt = $this->pdo->prepare('UPDATE contact_message SET status = :s, handled_at = :h WHERE id = :id');
-        $stmt->execute([':s' => $status, ':h' => $handled, ':id' => $id]);
+        // The first closing time stays when a closed request is only sorted.
+        // MySQL assigns left to right, so handled_at still sees the old status.
+        $handled = in_array($status, self::CLOSED, true) ? date('Y-m-d H:i:s') : null;
+        $stmt = $this->pdo->prepare(
+            'UPDATE contact_message
+             SET handled_at = IF(status = :current, handled_at, :handled),
+                 status = :status,
+                 board_position = COALESCE(:position, board_position)
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':current' => $status, ':handled' => $handled, ':status' => $status,
+            ':position' => $position, ':id' => $id,
+        ]);
     }
 }

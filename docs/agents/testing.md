@@ -31,6 +31,7 @@ version while every product build composes the current one. Keep these in mind:
 |---|---|
 | `islands/grouping.test.ts` | Registrable-domain reduction (subdomains collapse, two-label suffixes survive, unknown suffix degrades to a coarser heading); grouping preserves server order |
 | `islands/ContactInbox.test.tsx` | Absolute API host; non-OK never shows submitter data; triage PATCH sends the requested status; reload keeps the current filter; reply 503 vs other failures |
+| `islands/cards.test.ts` + `islands/KanbanBoard.test.tsx` | Drop positions; each kind goes to its own route; a ticket move carries `notify: false`; rollback on failure |
 | `islands/WidgetBody.test.tsx` | Unanswered-request count, `Number()` coercion asserted with `"05"` |
 | `src/index.test.ts` + `tests/packaging.test.ts` | Manifest as a product build sees it; specifiers ship; version stays in the **0.2** line |
 | `php/tests/ContactTicketsModuleTest.php` | Public submit validation, honeypot, inbox/reply RBAC, all without a DB (paths short-circuit before repo/mailer) |

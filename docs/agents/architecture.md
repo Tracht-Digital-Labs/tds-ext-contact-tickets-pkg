@@ -6,10 +6,10 @@
 |---|---|---|
 | `POST /contact` | **public** | Marketing contact form |
 | `GET /contact/summary` | `contact:read` | Widget count of unanswered requests |
-| `GET /contact/messages` | `contact:read` | Inbox; `q`, `sort`, `dir`, `limit`, plus an `excerpt` per row |
+| `GET /contact/messages` | `contact:read` | Inbox; `status` (one, or `open` for all open ones), `q`, `sort`, `dir`, `limit`, plus an `excerpt` per row |
 | `GET /contact/messages/{id:[0-9]+}` | `contact:read` | Detail with full body and reply history |
 | `POST /contact/messages/{id:[0-9]+}/reply` | `contact:write` | Email reply to the submitter |
-| `PATCH /contact/messages/{id:[0-9]+}` | `contact:write` | Triage: `status` new → handled / spam |
+| `PATCH /contact/messages/{id:[0-9]+}` | `contact:write` | Triage: `status`, optional `board_position` |
 
 Auth is the core `UserContext` (admins bypass). Routes are closures that resolve
 `ContactRepository`, `Mailer` and `UserContext` from the container at request time; the
@@ -32,7 +32,7 @@ the detail API.
 - New submissions notify the admin via the core `Mailer` (`CONTACT_ADMIN_EMAIL`, else
   `TICKET_ADMIN_EMAIL`; Reply-To = the submitter).
 - An admin reply emails the submitter via the core `Mailer`, stores the reply in
-  `contact_reply`, and moves a `new` message to `handled`.
+  `contact_reply`, and moves any open message to `handled`.
 - An unconfigured Mailer → **503**. The island shows this distinctly ("mail not
   configured"), because the answer was never sent and won't be until the host is fixed.
 
@@ -67,6 +67,22 @@ network tab shows an OPTIONS where you expect a PATCH.
 - `contact_message` (with `ip_hash`) and `contact_reply`.
 - Migrations `CreateContactTicketsMessage`, `AddContactTicketsReply`. Class names are
   prefixed `ContactTickets`; this module owns the `20260726*` version band.
+
+## Board
+
+`/board` shows support tickets and contact requests together. It lives here because only the
+admin panel composes this package; `tds-ext-support-tickets` is also in the customer portal,
+where a board route or nav entry would reach customers.
+
+- Columns are fixed (`STAGES` in `islands/cards.ts`). A request's column is its `status`
+  (`new` is "Offen", `handled` is "Erledigt", spam has no card). A ticket's column is the
+  `stage` of its status; a move sets the first status of that stage.
+- `board_position`: smaller stands higher, NULL sorts by age on the same scale. A move writes
+  one row, the midpoint between its neighbours.
+- A ticket move sends `notify: false`. A card dropped in the wrong column must not email a customer.
+- Moves are optimistic and go back on failure. A list requested before a move ended is discarded.
+- Every card has a select next to native drag and drop: touch and keyboard cannot drag.
+- The two sources load independently; a failed one is an alert, the other stays usable.
 
 ## Frontend
 

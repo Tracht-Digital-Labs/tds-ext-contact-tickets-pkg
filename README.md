@@ -14,7 +14,7 @@ separate from the support-ticket system.
 - **Admin inbox** (`contact:read` / `contact:write`): `GET /contact/summary`
   (the "Neue Anfragen" widget), `GET /contact/messages`,
   `GET /contact/messages/{id}`, `POST /contact/messages/{id}/reply`,
-  `PATCH /contact/messages/{id}` (status new → handled | spam).
+  `PATCH /contact/messages/{id}` (status, plus the board position).
 - **Frontend:** nav "Kontaktanfragen" → `/kontakt`, the inbox, the new-requests
   widget, DE/EN i18n.
 
@@ -22,7 +22,7 @@ separate from the support-ticket system.
 
 | Param | Values | Default |
 |---|---|---|
-| `status` | `new` · `handled` · `spam` | all |
+| `status` | `open` (every open one) · `new` · `backlog` · `in_progress` · `waiting` · `handled` · `spam` | all |
 | `q` | free text over name / email / company / subject | — |
 | `sort` | `created_at` · `name` · `email` · `company` · `status` | `created_at` |
 | `dir` | `asc` · `desc` | `desc` |

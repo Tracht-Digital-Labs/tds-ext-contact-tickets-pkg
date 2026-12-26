@@ -20,6 +20,15 @@ export default defineExtension({
   ],
   nav: [
     {
+      id: "contact-board",
+      label: "Board",
+      href: "/board",
+      icon: "folder-kanban",
+      group: "support",
+      order: 5,
+      permission: "contact:read",
+    },
+    {
       id: "contact-tickets",
       label: "Kontaktanfragen",
       href: "/kontakt",
@@ -46,13 +55,18 @@ export default defineExtension({
   // the first real setting.
   routes: [
     {
+      pattern: "/board",
+      entrypoint: "@tracht-digital-labs/tds-ext-contact-tickets/pages/Board.astro",
+      permission: "contact:read",
+    },
+    {
       pattern: "/kontakt",
       entrypoint: "@tracht-digital-labs/tds-ext-contact-tickets/pages/Index.astro",
       permission: "contact:read",
     },
   ],
   i18n: {
-    de: { "contact.title": "Kontaktanfragen", "contact.new": "Neue Anfragen" },
-    en: { "contact.title": "Contact requests", "contact.new": "New requests" },
+    de: { "contact.title": "Kontaktanfragen", "contact.new": "Neue Anfragen", "contact.board": "Board" },
+    en: { "contact.title": "Contact requests", "contact.new": "New requests", "contact.board": "Board" },
   },
 });
