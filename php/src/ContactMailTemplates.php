@@ -49,8 +49,8 @@ final class ContactMailTemplates
                 'Eingangsbestätigung für eine Kontaktanfrage (Englisch)',
                 'Geht an den Absender, wenn die Anfrage von einer englischen Seite kommt.',
                 'We have received your message',
-                "Hello,\n\nthank you for your message. It has reached us, and we will reply by e-mail.\n\n"
-                    . 'If you did not contact us, someone entered your address by mistake. You can ignore this e-mail.',
+                "Hello,\n\nYour message has arrived, and we will reply by email.\n\n"
+                    . 'If you did not contact us, someone probably entered your address by mistake. In that case you can ignore this email.',
                 [],
                 'Thank you for your message',
                 lang: 'en',
