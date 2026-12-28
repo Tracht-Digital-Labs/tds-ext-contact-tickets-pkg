@@ -338,34 +338,32 @@ function Row({
   const secondary = m.subject || m.excerpt || null;
   return (
     <AnimatedItem className="tds-list__row">
-      <div className="tds-stack tds-stack--tight w-full">
-        <div className="tds-row tds-row--between">
-          <span className="tds-row">
-            <strong>{m.name}</strong>
-            <StatusChip status={m.status} map={STATUS_STYLES} />
-          </span>
-          <span className="tds-toolbar">
-            <button type="button" className="btn btn-ghost" aria-label={`${m.name} öffnen`} onClick={onOpen}>
-              Öffnen
-            </button>
-            {m.status !== "handled" ? (
-              <button type="button" className="btn btn-ghost" onClick={() => onStatus(m, "handled")}>
-                Erledigt
-              </button>
-            ) : null}
-            {m.status !== "spam" ? (
-              <button type="button" className="btn btn-danger" onClick={() => onStatus(m, "spam")}>
-                Spam
-              </button>
-            ) : null}
-          </span>
-        </div>
+      <div className="tds-stack tds-stack--tight">
+        <span className="tds-row">
+          <strong>{m.name}</strong>
+          <StatusChip status={m.status} map={STATUS_STYLES} />
+        </span>
         {secondary ? <p className="m-0 break-words">{secondary}</p> : null}
         <div className="marginalia flex flex-wrap gap-x-5 gap-y-1">
           <Timestamp label="Eingegangen" value={m.created_at} />
           {m.company ? <span>{m.company}</span> : null}
           <span>{m.email}</span>
         </div>
+      </div>
+      <div className="tds-toolbar">
+        <button type="button" className="btn btn-ghost" aria-label={`${m.name} öffnen`} onClick={onOpen}>
+          Öffnen
+        </button>
+        {m.status !== "handled" ? (
+          <button type="button" className="btn btn-ghost" onClick={() => onStatus(m, "handled")}>
+            Erledigt
+          </button>
+        ) : null}
+        {m.status !== "spam" ? (
+          <button type="button" className="btn btn-danger" onClick={() => onStatus(m, "spam")}>
+            Spam
+          </button>
+        ) : null}
       </div>
     </AnimatedItem>
   );
