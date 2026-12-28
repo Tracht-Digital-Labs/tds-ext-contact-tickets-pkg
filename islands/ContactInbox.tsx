@@ -341,12 +341,13 @@ function Row({
       <div className="tds-stack tds-stack--tight w-full">
         <div className="tds-row tds-row--between">
           <span className="tds-row">
-            <button type="button" className="btn btn-ghost" onClick={onOpen}>
-              {m.name}
-            </button>
+            <strong>{m.name}</strong>
             <StatusChip status={m.status} map={STATUS_STYLES} />
           </span>
           <span className="tds-toolbar">
+            <button type="button" className="btn btn-ghost" aria-label={`${m.name} öffnen`} onClick={onOpen}>
+              Öffnen
+            </button>
             {m.status !== "handled" ? (
               <button type="button" className="btn btn-ghost" onClick={() => onStatus(m, "handled")}>
                 Erledigt
@@ -363,7 +364,7 @@ function Row({
         <div className="marginalia flex flex-wrap gap-x-5 gap-y-1">
           <Timestamp label="Eingegangen" value={m.created_at} />
           {m.company ? <span>{m.company}</span> : null}
-          <a className="underline" href={`mailto:${m.email}`}>{m.email}</a>
+          <span>{m.email}</span>
         </div>
       </div>
     </AnimatedItem>
