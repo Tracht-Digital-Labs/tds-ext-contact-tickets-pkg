@@ -24,7 +24,9 @@ return [
             . 'Rate-Limit von 5 Einsendungen je IP in 10 Minuten. Die IP wird nur '
             . 'gesalzen gehasht gespeichert, nie im Klartext. Der Admin wird per '
             . 'E-Mail benachrichtigt (best effort, ein nicht konfigurierter Mailer '
-            . 'lässt die Anfrage trotzdem gelingen).',
+            . 'oder ein Versandfehler lässt die Anfrage trotzdem gelingen). Der '
+            . 'Absender bekommt eine Eingangsbestätigung, höchstens eine je Adresse '
+            . 'in 24 Stunden und ohne Angaben aus dem Formular.',
         'auth' => 'public',
         'params' => [
             ['in' => 'body', 'name' => 'name', 'type' => 'string', 'required' => true, 'description' => 'Mindestens 2 Zeichen.'],
@@ -32,6 +34,7 @@ return [
             ['in' => 'body', 'name' => 'message', 'type' => 'string', 'required' => true, 'description' => 'Mindestens 20 Zeichen, auf 10.000 gekürzt.'],
             ['in' => 'body', 'name' => 'company', 'type' => 'string', 'description' => 'Optional, auf 200 Zeichen gekürzt.'],
             ['in' => 'body', 'name' => 'subject', 'type' => 'string', 'description' => 'Optional, auf 200 Zeichen gekürzt.'],
+            ['in' => 'body', 'name' => 'lang', 'type' => 'string', 'description' => 'Sprache der Eingangsbestätigung: `en`, sonst Deutsch.'],
             ['in' => 'body', 'name' => 'website', 'type' => 'string', 'description' => 'Honeypot, muss leer bleiben. Im Formular versteckt.'],
         ],
         'responses' => [

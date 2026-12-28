@@ -33,6 +33,40 @@ final class ContactMailTemplates
         );
     }
 
+    /**
+     * To the sender, once a request is stored.
+     *
+     * No placeholders on purpose: the address is unverified, so anything the
+     * form could put in here would be a way to mail strangers a text of one's
+     * own. The request's number is left out too, because the support ingest
+     * would take a `#12` in the subject of an answer for a ticket.
+     */
+    public static function confirmation(string $lang): MailTemplate
+    {
+        return $lang === 'en'
+            ? new MailTemplate(
+                'contact-tickets:confirmation-en',
+                'Eingangsbestätigung für eine Kontaktanfrage (Englisch)',
+                'Geht an den Absender, wenn die Anfrage von einer englischen Seite kommt.',
+                'We have received your message',
+                "Hello,\n\nthank you for your message. It has reached us, and we will reply by e-mail.\n\n"
+                    . 'If you did not contact us, someone entered your address by mistake. You can ignore this e-mail.',
+                [],
+                'Thank you for your message',
+                lang: 'en',
+            )
+            : new MailTemplate(
+                'contact-tickets:confirmation',
+                'Eingangsbestätigung für eine Kontaktanfrage',
+                'Geht an den Absender, sobald die Anfrage gespeichert ist. Höchstens eine je Adresse in 24 Stunden.',
+                'Ihre Nachricht ist bei uns eingegangen',
+                "Guten Tag,\n\nvielen Dank für Ihre Nachricht. Sie ist bei uns angekommen, wir antworten Ihnen per E-Mail.\n\n"
+                    . 'Sie haben uns nicht geschrieben? Dann wurde Ihre Adresse versehentlich eingetragen und Sie können diese E-Mail ignorieren.',
+                [],
+                'Vielen Dank für Ihre Nachricht',
+            );
+    }
+
     /** To the sender, written by hand in the inbox. */
     public static function reply(): MailTemplate
     {

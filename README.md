@@ -10,7 +10,7 @@ separate from the support-ticket system.
 - **Public:** `POST /contact` — no auth; validated (name≥2, valid email,
   message≥20) + honeypot (`website` field) guarded; stores the message and (best-
   effort) notifies the admin via the **core Mailer** (`CONTACT_ADMIN_EMAIL`,
-  Reply-To the submitter).
+  Reply-To the submitter) and confirms the receipt to the submitter.
 - **Admin inbox** (`contact:read` / `contact:write`): `GET /contact/summary`
   (the "Neue Anfragen" widget), `GET /contact/messages`,
   `GET /contact/messages/{id}`, `POST /contact/messages/{id}/reply`,

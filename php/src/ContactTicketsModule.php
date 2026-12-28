@@ -38,6 +38,12 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
     private const RATE_MAX = 5;
     private const RATE_WINDOW_SECONDS = 600;
 
+    /**
+     * One confirmation per address and day. The rate limit above counts per
+     * IP, which alone would let many clients flood one stranger's mailbox.
+     */
+    private const CONFIRM_WINDOW_SECONDS = 86400;
+
     public function id(): string
     {
         return 'contact-tickets';
@@ -54,7 +60,12 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
 
     public function mailTemplates(): array
     {
-        return [ContactMailTemplates::newRequest(), ContactMailTemplates::reply()];
+        return [
+            ContactMailTemplates::newRequest(),
+            ContactMailTemplates::confirmation('de'),
+            ContactMailTemplates::confirmation('en'),
+            ContactMailTemplates::reply(),
+        ];
     }
 
     /** @return string[] */
@@ -103,8 +114,10 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
             $company = self::optional($body['company'] ?? null, 200);
             $subject = self::optional($body['subject'] ?? null, 200);
             $message = mb_substr($message, 0, 10000);
+            $confirm = !$repo->recentFromEmail($email, self::CONFIRM_WINDOW_SECONDS);
             $id = $repo->create($name, $email, $company, $subject, $message, $ipHash);
-            self::notifyAdmin($c->get(Mailer::class), $email, [
+            $mailer = $c->get(Mailer::class);
+            self::notifyAdmin($mailer, $email, [
                 'number' => $id,
                 'name' => $name,
                 'email' => $email,
@@ -112,6 +125,10 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
                 'subject' => $subject,
                 'message' => $message,
             ]);
+            if ($confirm) {
+                $lang = ($body['lang'] ?? null) === 'en' ? 'en' : 'de';
+                self::sendQuietly($mailer, Email::fromTemplate(ContactMailTemplates::confirmation($lang), $email, '', []));
+            }
             return self::json($res, ['id' => $id], 201);
         });
 
@@ -294,10 +311,22 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
     private static function notifyAdmin(Mailer $mailer, string $replyTo, array $values): void
     {
         $to = (string) (getenv('CONTACT_ADMIN_EMAIL') ?: getenv('TICKET_ADMIN_EMAIL') ?: '');
-        if ($to === '' || !$mailer->isConfigured()) {
+        if ($to !== '') {
+            self::sendQuietly($mailer, Email::fromTemplate(ContactMailTemplates::newRequest(), $to, '', $values, $replyTo));
+        }
+    }
+
+    /** The request is stored by now: a mail that fails must not tell the sender otherwise. */
+    private static function sendQuietly(Mailer $mailer, Email $email): void
+    {
+        if (!$mailer->isConfigured()) {
             return;
         }
-        $mailer->send(Email::fromTemplate(ContactMailTemplates::newRequest(), $to, '', $values, $replyTo));
+        try {
+            $mailer->send($email);
+        } catch (\Throwable $e) {
+            error_log('[contact-tickets] mail failed: ' . $e->getMessage());
+        }
     }
 
     /**
