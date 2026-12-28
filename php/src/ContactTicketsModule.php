@@ -13,6 +13,7 @@ use Tds\Frontend\Contract\AbstractModule;
 use Tds\Frontend\Contract\ApiDocSource;
 use Tds\Frontend\Contract\Email;
 use Tds\Frontend\Contract\Mailer;
+use Tds\Frontend\Contract\MailTemplateSource;
 use Tds\Frontend\Contract\NotificationSource;
 use Tds\Frontend\Contract\PermissionDef;
 use Tds\Frontend\Contract\UserContext;
@@ -24,7 +25,7 @@ use Tds\Frontend\Contract\ModuleHttp;
  * a contact_message, and (best-effort) the admin is notified via the core Mailer.
  * The admin inbox (`/contact/*`) is gated by `contact:read`/`contact:write`.
  */
-final class ContactTicketsModule extends AbstractModule implements NotificationSource, ApiDocSource
+final class ContactTicketsModule extends AbstractModule implements NotificationSource, ApiDocSource, MailTemplateSource
 {
     use ModuleHttp;
 
@@ -49,6 +50,11 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
             new PermissionDef('contact:read', 'Kontaktanfragen ansehen', 'contact-tickets'),
             new PermissionDef('contact:write', 'Kontaktanfragen bearbeiten', 'contact-tickets'),
         ];
+    }
+
+    public function mailTemplates(): array
+    {
+        return [ContactMailTemplates::newRequest(), ContactMailTemplates::reply()];
     }
 
     /** @return string[] */
@@ -96,8 +102,16 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
             }
             $company = self::optional($body['company'] ?? null, 200);
             $subject = self::optional($body['subject'] ?? null, 200);
-            $id = $repo->create($name, $email, $company, $subject, mb_substr($message, 0, 10000), $ipHash);
-            self::notifyAdmin($c->get(Mailer::class), $id, $name, $email);
+            $message = mb_substr($message, 0, 10000);
+            $id = $repo->create($name, $email, $company, $subject, $message, $ipHash);
+            self::notifyAdmin($c->get(Mailer::class), $email, [
+                'number' => $id,
+                'name' => $name,
+                'email' => $email,
+                'company' => $company,
+                'subject' => $subject,
+                'message' => $message,
+            ]);
             return self::json($res, ['id' => $id], 201);
         });
 
@@ -174,13 +188,11 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
                 return self::json($res, ['error' => 'Mailer not configured'], 503);
             }
             $user = $c->get(UserContext::class);
-            $mailer->send(new Email(
-                (string) $msg['email'],
-                (string) $msg['name'],
-                'Re: ' . ((string) ($msg['subject'] ?? 'Ihre Anfrage')),
-                '<p>' . nl2br(htmlspecialchars($reply)) . '</p>',
-                $reply,
-            ));
+            $mailer->send(Email::fromTemplate(ContactMailTemplates::reply(), (string) $msg['email'], (string) $msg['name'], [
+                'message' => $reply,
+                'subject' => $msg['subject'] ?? 'Ihre Anfrage',
+                'name' => $msg['name'],
+            ]));
             $repo->addReply($id, $reply, $user->email() ?? ('#' . (string) ($user->userId() ?? '?')));
             // A reply implies the message is handled, whatever column it was in.
             if (!in_array($msg['status'] ?? '', ContactRepository::CLOSED, true)) {
@@ -278,21 +290,14 @@ final class ContactTicketsModule extends AbstractModule implements NotificationS
 
     // --- helpers ---------------------------------------------------------------
 
-    private static function notifyAdmin(Mailer $mailer, int $id, string $name, string $email): void
+    /** @param array<string,scalar|null> $values */
+    private static function notifyAdmin(Mailer $mailer, string $replyTo, array $values): void
     {
         $to = (string) (getenv('CONTACT_ADMIN_EMAIL') ?: getenv('TICKET_ADMIN_EMAIL') ?: '');
         if ($to === '' || !$mailer->isConfigured()) {
             return;
         }
-        $mailer->send(new Email(
-            $to,
-            '',
-            "Neue Kontaktanfrage #{$id} von {$name}",
-            '<p>Neue Kontaktanfrage über das Formular.</p><p><strong>#' . $id . '</strong>: '
-                . htmlspecialchars($name) . ' &lt;' . htmlspecialchars($email) . '&gt;</p>',
-            null,
-            $email, // Reply-To the submitter
-        ));
+        $mailer->send(Email::fromTemplate(ContactMailTemplates::newRequest(), $to, '', $values, $replyTo));
     }
 
     /**
