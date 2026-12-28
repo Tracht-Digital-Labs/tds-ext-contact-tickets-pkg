@@ -30,7 +30,8 @@ the detail API.
 ## Mail
 
 - New submissions notify the admin via the core `Mailer` (`CONTACT_ADMIN_EMAIL`, else
-  `TICKET_ADMIN_EMAIL`; Reply-To = the submitter).
+  `TICKET_ADMIN_EMAIL`; Reply-To = the submitter), with the whole message in it.
+- The wording of both mails is in `ContactMailTemplates` and editable in the panel (*Einstellungen → E-Mail-Vorlagen*).
 - An admin reply emails the submitter via the core `Mailer`, stores the reply in
   `contact_reply`, and moves any open message to `handled`.
 - An unconfigured Mailer → **503**. The island shows this distinctly ("mail not
