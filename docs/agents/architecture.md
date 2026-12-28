@@ -30,7 +30,11 @@ the detail API.
 ## Mail
 
 - New submissions notify the admin via the core `Mailer` (`CONTACT_ADMIN_EMAIL`, else
-  `TICKET_ADMIN_EMAIL`; Reply-To = the submitter).
+  `TICKET_ADMIN_EMAIL`; Reply-To = the submitter), with the whole message in it.
+- The submitter gets a confirmation (`lang: "en"` picks the English one), at most one per address in 24 hours. It has no
+  placeholders: the address is unverified, so form input in it would let anyone mail strangers a text of their own.
+- A mail that fails after a submission is logged; the request is stored, so the route still answers 201.
+- The wording of all mails is in `ContactMailTemplates` and editable in the panel (*Einstellungen → E-Mail-Vorlagen*).
 - An admin reply emails the submitter via the core `Mailer`, stores the reply in
   `contact_reply`, and moves any open message to `handled`.
 - An unconfigured Mailer → **503**. The island shows this distinctly ("mail not

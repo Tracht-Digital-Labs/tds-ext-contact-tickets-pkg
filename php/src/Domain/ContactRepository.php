@@ -163,6 +163,14 @@ final class ContactRepository
         return (int) $stmt->fetchColumn();
     }
 
+    /** Whether this address already sent a request within the window. */
+    public function recentFromEmail(string $email, int $windowSeconds): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT 1 FROM contact_message WHERE email = :e AND created_at >= :cut LIMIT 1');
+        $stmt->execute([':e' => $email, ':cut' => date('Y-m-d H:i:s', time() - $windowSeconds)]);
+        return $stmt->fetchColumn() !== false;
+    }
+
     public function create(string $name, string $email, ?string $company, ?string $subject, string $message, ?string $ipHash = null): int
     {
         $stmt = $this->pdo->prepare(
